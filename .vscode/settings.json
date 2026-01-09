@@ -1,0 +1,13 @@
+{
+  "cSpell.words": [
+    "defval",
+    "hline",
+    "maxval",
+    "minval",
+    "ohlc",
+    "shorttitle"
+  ],
+  "files.associations": {
+    "*.pine": "pine"
+  }
+}

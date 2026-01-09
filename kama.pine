@@ -1,0 +1,90 @@
+//@version=6
+// Copyright (c) 2018-present, Alex Orekhov (everget)
+// Modified to draw 4 KAMA lines with optional vertical shifting for visual clarity
+// Kaufman Adaptive Moving Average script may be freely distributed under the terms of the GPL-3.0 license.
+indicator("4xKAMA P6", shorttitle="4xKAMA P6", overlay=true)
+
+// === INPUTS ===
+
+// Vertical Shift Group
+useVerticalShift = input.bool(title="Vertically Shift Lines for Comparison?", defval=true, group="Visual Settings")
+verticalShift = input.float(title="Vertical Shift Amount (Price Units)", defval=30, minval=0, step=0.1, group="Visual Settings")
+
+// Group: KAMA 1 Settings
+length1 = input.int(title="Length", defval=10, group="KAMA 1 Settings")
+fastLength1 = input.int(title="Fast EMA Length", defval=2, group="KAMA 1 Settings")
+slowLength1 = input.int(title="Slow EMA Length", defval=30, group="KAMA 1 Settings")
+src1 = input.source(title="Source", defval=close, group="KAMA 1 Settings")
+show1 = input.bool(title="Show KAMA 1", defval=true, group="KAMA 1 Settings")
+color1_up = input.color(title="Up Color", defval=color.green, group="KAMA 1 Settings")
+color1_down = input.color(title="Down Color", defval=color.red, group="KAMA 1 Settings")
+lineWidth1 = input.int(title="Line Width", defval=1, minval=1, maxval=5, group="KAMA 1 Settings")
+
+// Group: KAMA 2 Settings
+length2 = input.int(title="Length", defval=14, group="KAMA 2 Settings")
+fastLength2 = input.int(title="Fast EMA Length", defval=2, group="KAMA 2 Settings")
+slowLength2 = input.int(title="Slow EMA Length", defval=30, group="KAMA 2 Settings")
+src2 = input.source(title="Source", defval=close, group="KAMA 2 Settings")
+show2 = input.bool(title="Show KAMA 2", defval=true, group="KAMA 2 Settings")
+color2_up = input.color(title="Up Color", defval=color.blue, group="KAMA 2 Settings")
+color2_down = input.color(title="Down Color", defval=color.orange, group="KAMA 2 Settings")
+lineWidth2 = input.int(title="Line Width", defval=2, minval=1, maxval=5, group="KAMA 2 Settings")
+
+// Group: KAMA 3 Settings
+length3 = input.int(title="Length", defval=30, group="KAMA 3 Settings")
+fastLength3 = input.int(title="Fast EMA Length", defval=2, group="KAMA 3 Settings")
+slowLength3 = input.int(title="Slow EMA Length", defval=30, group="KAMA 3 Settings")
+src3 = input.source(title="Source", defval=close, group="KAMA 3 Settings")
+show3 = input.bool(title="Show KAMA 3", defval=true, group="KAMA 3 Settings")
+color3_up = input.color(title="Up Color", defval=color.purple, group="KAMA 3 Settings")
+color3_down = input.color(title="Down Color", defval=color.fuchsia, group="KAMA 3 Settings")
+lineWidth3 = input.int(title="Line Width", defval=3, minval=1, maxval=5, group="KAMA 3 Settings")
+
+// Group: KAMA 4 Settings
+length4 = input.int(title="Length", defval=60, group="KAMA 4 Settings")
+fastLength4 = input.int(title="Fast EMA Length", defval=2, group="KAMA 4 Settings")
+slowLength4 = input.int(title="Slow EMA Length", defval=30, group="KAMA 4 Settings")
+src4 = input.source(title="Source", defval=close, group="KAMA 4 Settings")
+show4 = input.bool(title="Show KAMA 4", defval=true, group="KAMA 4 Settings")
+color4_up = input.color(title="Up Color", defval=color.teal, group="KAMA 4 Settings")
+color4_down = input.color(title="Down Color", defval=color.navy, group="KAMA 4 Settings")
+lineWidth4 = input.int(title="Line Width", defval=4, minval=1, maxval=5, group="KAMA 4 Settings")
+
+// Common settings
+highlight = input.bool(title="Highlight Direction (Up/Down Color)?", defval=true)
+
+// === KAMA FUNCTION ===
+kama(series, length, fastLength, slowLength) =>
+    mom = math.abs(ta.change(series, length))
+    volatility = math.sum(math.abs(ta.change(series)), length)
+    er = volatility != 0 ? mom / volatility : 0
+    fastAlpha = 2 / (fastLength + 1)
+    slowAlpha = 2 / (slowLength + 1)
+    alpha = math.pow(er * (fastAlpha - slowAlpha) + slowAlpha, 2)
+    var float kamaValue = na
+    kamaValue := alpha * series + (1 - alpha) * nz(kamaValue[1], series)
+    kamaValue
+
+// === CALCULATE KAMA VALUES ===
+kama1_raw = kama(src1, length1, fastLength1, slowLength1)
+kama2_raw = kama(src2, length2, fastLength2, slowLength2)
+kama3_raw = kama(src3, length3, fastLength3, slowLength3)
+kama4_raw = kama(src4, length4, fastLength4, slowLength4)
+
+// === APPLY VERTICAL SHIFT FOR VISUAL COMPARISON ===
+kama1 = show1 ? (useVerticalShift ? kama1_raw + verticalShift * 0 : kama1_raw) : na
+kama2 = show2 ? (useVerticalShift ? kama2_raw + verticalShift * 1 : kama2_raw) : na
+kama3 = show3 ? (useVerticalShift ? kama3_raw + verticalShift * 2 : kama3_raw) : na
+kama4 = show4 ? (useVerticalShift ? kama4_raw + verticalShift * 3 : kama4_raw) : na
+
+// === COLOR LOGIC ===
+color1 = highlight ? (kama1_raw > kama1_raw[1] ? color1_up : color1_down) : color1_up
+color2 = highlight ? (kama2_raw > kama2_raw[1] ? color2_up : color2_down) : color2_up
+color3 = highlight ? (kama3_raw > kama3_raw[1] ? color3_up : color3_down) : color3_up
+color4 = highlight ? (kama4_raw > kama4_raw[1] ? color4_up : color4_down) : color4_up
+
+// === PLOT ===
+plot(kama1, title="KAMA 1", linewidth=lineWidth1, color=color1)
+plot(kama2, title="KAMA 2", linewidth=lineWidth2, color=color2)
+plot(kama3, title="KAMA 3", linewidth=lineWidth3, color=color3)
+plot(kama4, title="KAMA 4", linewidth=lineWidth4, color=color4)

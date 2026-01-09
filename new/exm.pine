@@ -1,0 +1,49 @@
+//@version=6
+indicator("Exhaustion Meter", shorttitle="EXM", overlay=false)
+
+// Input parameter for lookback period
+period = input.int(15, "Period", minval=1)
+
+
+
+absoluteDifference(openPrice, closePrice) =>
+     openPrice != 0 ? math.abs(closePrice - openPrice) : na
+ 
+
+current_close = close
+first_in_period_open = open[period - 1]
+highest_high = ta.highest(high, period)
+lowest_low = ta.lowest(low, period)
+
+yield = (absoluteDifference(current_close, first_in_period_open) * 100 ) / absoluteDifference(highest_high, lowest_low)
+
+exhaustion = 100 - yield
+
+plot(exhaustion,title="Exhaustion Meter", color=color.new(color.purple, 0), linewidth=2)  
+plot(yield, title="Yield Meter",  color=color.new(color.orange, 0), linewidth=2)
+
+zeroZeroTwo = 0.002
+threshold = zeroZeroTwo * close
+
+weightedYield = yield * (absoluteDifference(current_close, first_in_period_open) / threshold)
+
+// if weightedYield > 200 make it 200
+weightedYield := weightedYield > 200 ? 200 : weightedYield
+
+plot(weightedYield, title="Weighted Yield Meter", color=color.new(color.blue, 0), linewidth=2)
+
+
+er = math.sum(math.abs(ta.change(close)), period) != 0 ? math.abs(ta.change(close, period)) / math.sum(math.abs(ta.change(close)), period) : 0
+
+erWeightedYield = er * weightedYield
+
+// if erWeightedYield   > 200 make it 200
+erWeightedYield := erWeightedYield > 200 ? 200 : erWeightedYield
+
+plot(erWeightedYield, title="ER Weighted Yield Meter", color=color.new(color.green, 0), linewidth=2)
+
+hline(0, "Level 0", color=color.gray, linestyle=hline.style_dotted)
+hline(25, "Level 25", color=color.gray, linestyle=hline.style_dotted)
+hline(50, "Level 50", color=color.gray, linestyle=hline.style_dotted)
+hline(75, "Level 75", color=color.gray, linestyle=hline.style_dotted)
+hline(100, "Level 100", color=color.gray, linestyle=hline.style_dotted)

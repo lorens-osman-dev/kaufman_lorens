@@ -1,0 +1,32 @@
+//@version=6
+indicator("Exhaustion Meter", shorttitle="EXM", overlay=false)
+
+// Function to calculate close/open ratio for each candle
+calculateRealCloseOpenRatio() =>
+    open != 0 ? close / open : na
+calculateSupposedHighLowRatio() =>
+    low != 0 ? high / low : na    
+
+// Calculate the ratio
+closeOpenRatio = calculateRealCloseOpenRatio()  
+highLowRatio = calculateSupposedHighLowRatio()
+diffRatio = closeOpenRatio / highLowRatio
+exhaustionMeter = 1 - diffRatio
+
+// Create line plot
+plot(closeOpenRatio, 
+     title="Close/Open Ratio", 
+     color=color.new(color.blue, 0), 
+     linewidth=2)
+plot(highLowRatio, 
+     title="High/Low Ratio", 
+     color=color.new(color.orange, 0), 
+     linewidth=2) 
+plot(diffRatio, 
+     title="Diff Ratio", 
+     color=color.new(color.green, 0), 
+     linewidth=2)
+plot(exhaustionMeter, 
+     title="Exhaustion Meter", 
+     color=color.new(color.red, 0), 
+     linewidth=2) 

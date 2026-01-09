@@ -1,0 +1,63 @@
+//@version=6
+indicator("Exhaustion Meter", shorttitle="EXM", overlay=false)
+
+// Input parameter for lookback period
+period = input.int(15, "Period", minval=1)
+
+// Function to calculate close/open ratio for each candle
+calculateDifference(openPrice, closePrice) =>
+     openPrice != 0 ? math.abs(closePrice - openPrice) : na
+ 
+
+// current candle calculation
+currentCandleCloseOpenDifference = calculateDifference(open, close)  
+currentCandleHighLowDifference = calculateDifference(high, low)
+currentCandleDiffRatio = (currentCandleCloseOpenDifference * 100 ) / currentCandleHighLowDifference
+
+
+// range-based calculation
+current_close = close
+first_in_period_open = open[period - 1]
+rangOpenCloseDifference = calculateDifference(current_close, first_in_period_open)
+
+highest_high = ta.highest(high, period)
+lowest_low = ta.lowest(low, period)
+
+// Ensure highest_high is the maximum of highest_high, current_close, and first_in_period_open
+//adjusted_highest_high = math.max(highest_high, math.max(current_close, first_in_period_open))
+//adjusted_lowest_low = math.min(lowest_low, math.min(current_close, first_in_period_open))
+
+rangHighLowDifference = calculateDifference(highest_high, lowest_low)
+rangDiffRatio = rangHighLowDifference != 0 ? (rangOpenCloseDifference * 100 ) / rangHighLowDifference : na
+
+// Calculate SMA and EMA of rangDiffRatio
+smaOfRangeDiff = ta.sma(rangDiffRatio, 15)
+emaOfRangeDiff = ta.ema(rangDiffRatio, 15)
+
+// calculate 0.002 
+zeroZeroTwo = 0.002
+threshold = zeroZeroTwo * close
+
+weightedRangDiffRatio = rangDiffRatio * (rangOpenCloseDifference / threshold)
+
+// Create line plot
+// plot(currentCandleDiffRatio, 
+//       title="currentCandleDiffRatio", 
+//       color=color.new(color.blue, 0), 
+//       linewidth=2)
+plot(rangDiffRatio, 
+      title="rangDiffRatio", 
+      color=color.new(color.orange, 0), 
+      linewidth=2) 
+
+
+plot(weightedRangDiffRatio, 
+      title="rangDiffRatioSMA", 
+      color=color.new(color.green, 0), 
+      linewidth=2)
+plot(rangOpenCloseDifference / threshold, 
+      title="rangDiffRatioSMA", 
+      color=color.new(#800080, 0), 
+      linewidth=2)
+
+

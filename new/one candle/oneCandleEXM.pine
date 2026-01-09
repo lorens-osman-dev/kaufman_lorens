@@ -1,0 +1,51 @@
+//@version=6
+indicator("One Candle Yield Meter", shorttitle="YM", overlay=false)
+
+import exactingPepper88778/KamaLib/1 as kl
+
+// Input parameter for platform fee   
+platformFee = input.float(0.002, "Platform Fee", minval=0)
+threshold = platformFee * close
+
+// Input parameter for look back period
+period = input.int(14, "Period", minval=1)
+
+// Define a custom type
+type BarData
+    float open
+    float high
+    float low
+    float close
+    float volume
+    float absoluteDifferenceCloseOpen
+    float absoluteDifferenceHighLow
+    float absoluteYield
+    float feeWeightedYield
+
+// absolute difference function
+absoluteDifference(closePrice, openPrice) => 
+    openPrice != 0 ? math.abs(closePrice - openPrice) : na
+
+
+// Function to get bar data and compute necessary values
+getBarData(int index) =>
+    BarData data = BarData.new()
+    data.open := open[index]
+    data.high := high[index]
+    data.low := low[index]
+    data.close := close[index]
+    data.volume := volume[index]
+    data.absoluteDifferenceCloseOpen := absoluteDifference(data.close, data.open)
+    data.absoluteDifferenceHighLow := absoluteDifference(data.high, data.low)
+    data.absoluteYield := (data.absoluteDifferenceCloseOpen * 95) / data.absoluteDifferenceHighLow
+    data.feeWeightedYield := data.absoluteYield * (data.absoluteDifferenceCloseOpen / threshold)
+    data  // Return the object
+
+
+
+
+currentCandle = getBarData(0)
+
+plot(currentCandle.absoluteYield, title="currentCandleYield", color=color.new(color.purple, 0), linewidth=1)
+
+plot(currentCandle.feeWeightedYield, title="currentCandleFeeWeightedYield", color=color.new(color.orange, 0), linewidth=1)

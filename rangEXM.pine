@@ -1,0 +1,22 @@
+//@version=6
+indicator("Close & Highest Close", overlay=true)
+
+// Input parameter for lookback period
+period = input.int(15, "Period", minval=1)
+
+// Current closing price
+current_close = close
+first_in_period_close = close[period - 1]
+// Calculate highest and lowest close and high/low over the specified period
+highest_close = ta.highest(close, period)
+highest_high = ta.highest(high, period)
+lowest_close = ta.lowest(close, period) 
+lowest_low = ta.lowest(low, period)
+
+// Plot the lines
+plot(current_close, "Current Close", color=color.blue, linewidth=2)
+plot(highest_close, "Highest Close", color=color.red, linewidth=2, style=plot.style_line)
+plot(lowest_close, "Lowest Close", color=color.green, linewidth=2, style=plot.style_line)
+plot(highest_high, "Highest High", color=color.orange, linewidth=1, style=plot.style_dotted)
+plot(lowest_low, "Lowest Low", color=color.purple, linewidth=1, style=plot.style_dotted)
+// plot(first_in_period_close, "First in Period Close", color=color.orange, linewidth=2, style=plot.style_line)
