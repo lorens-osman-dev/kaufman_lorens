@@ -1,0 +1,118 @@
+//@version=6
+indicator("Lorens Yield Meter", shorttitle="LYM", overlay=false)
+
+import exactingPepper88778/KamaLib/1 as kl
+
+// Input parameter for platform fee   
+platformFee = input.float(0.002, "Platform Fee", minval=0)
+threshold = platformFee * close
+
+// Input parameter for look back period
+period = input.int(10, "Period", minval=1)
+
+// absolute difference function
+absoluteDifference(closePrice, openPrice) => 
+    absoluteDifferenceValue = openPrice != 0 ? math.abs(closePrice - openPrice) : 0
+    absoluteDifferenceValue
+
+//_ Candle calculations
+type candleData
+    float close
+    float open
+    float high
+    float low
+    float volume
+    float absoluteDifferenceCloseOpen
+    float absoluteDifferenceHighLow
+    float absoluteYield
+    float feeWeightedAbsoluteYield
+    int direction
+
+// Function to get candle data and compute necessary values
+getCandleData(int index) =>
+    candleData candle = candleData.new()
+    candle.close := close[index]
+    candle.open := open[index]
+    candle.high := high[index]
+    candle.low := low[index]
+    candle.volume := volume[index]
+    candle.absoluteDifferenceCloseOpen := absoluteDifference(candle.close, candle.open)
+    candle.absoluteDifferenceHighLow := absoluteDifference(candle.high, candle.low)
+    candle.absoluteYield := candle.absoluteDifferenceCloseOpen != 0 ? (candle.absoluteDifferenceCloseOpen * 95) / candle.absoluteDifferenceHighLow : 0
+    candle.feeWeightedAbsoluteYield := candle.absoluteYield != 0 ? candle.absoluteYield * (candle.absoluteDifferenceCloseOpen / threshold) : 0
+    candle.direction := candle.close > candle.open ? 1 : candle.close < candle.open ? -1 : 0
+    candle 
+
+
+currentCandle = getCandleData(0)
+
+//plot(currentCandle.absoluteYield, title="currentCandleYield", color=color.new(color.purple, 0), linewidth=1)
+
+//plot(currentCandle.feeWeightedAbsoluteYield, title="currentCandleFeeWeightedYield", color=color.new(color.orange, 0), linewidth=1)
+
+//_ Range calculations
+type rangeData
+    float close
+    float open
+    float high
+    float low
+    float absoluteDifferenceCloseOpen
+    float absoluteDifferenceHighLow
+    float absoluteYield
+    float feeWeightedAbsoluteYield
+    float incrementalAbsoluteYield
+    float feeWeightedIncrementalAbsoluteYield
+    float incrementalDirectionalYield
+    float feeWeightedIncrementalDirectionalYield
+
+// Function to get _range data and compute necessary values
+getRangeData(int period) =>
+    rangeData _range = rangeData.new()
+    _range.close := close[0] //currentCandle close
+    _range.open := open[period - 1]
+    _range.high := ta.highest(high, period)
+    _range.low := ta.lowest(low, period)
+    _range.absoluteDifferenceCloseOpen := absoluteDifference(_range.close, _range.open)
+    _range.absoluteDifferenceHighLow := absoluteDifference(_range.high, _range.low)
+    // Calculate absolute yield
+    _range.absoluteYield := (_range.absoluteDifferenceCloseOpen * 95) / _range.absoluteDifferenceHighLow
+    _range.feeWeightedAbsoluteYield := _range.absoluteYield * (_range.absoluteDifferenceCloseOpen / threshold)
+    // Calculate incremental absolute yield = sum of absolute yields of individual candles in the range
+    float sumAbsoluteYields = 0.0
+    float sumFeeWeightedAbsoluteYields = 0.0
+    for i = 0 to period - 1
+        candleData c = getCandleData(i)
+        sumAbsoluteYields += c.absoluteYield
+        sumFeeWeightedAbsoluteYields += c.feeWeightedAbsoluteYield
+    _range.incrementalAbsoluteYield := sumAbsoluteYields
+    _range.feeWeightedIncrementalAbsoluteYield := sumFeeWeightedAbsoluteYields
+
+    // Calculate incremental directional yield = sum of directional yields of individual candles in the range
+    float sumDirectionalYields = 0.0
+    float sumFeeWeightedDirectionalYields = 0.0
+    for i = 0 to period - 1
+        candleData c = getCandleData(i)
+        sumDirectionalYields += c.absoluteYield * c.direction
+        sumFeeWeightedDirectionalYields += c.feeWeightedAbsoluteYield * c.direction
+    _range.incrementalDirectionalYield := sumDirectionalYields
+    _range.feeWeightedIncrementalDirectionalYield := sumFeeWeightedDirectionalYields
+
+    _range 
+
+range10 = getRangeData(10)
+
+// guard access to previous bar's rangeData object before reading its field
+float prevFeeWeightedIncDirYield = na
+if not na(range10[1])
+    prevFeeWeightedIncDirYield := (range10[1]).feeWeightedIncrementalDirectionalYield
+else
+    prevFeeWeightedIncDirYield := range10.feeWeightedIncrementalDirectionalYield
+
+color = not na(prevFeeWeightedIncDirYield) and range10.feeWeightedIncrementalDirectionalYield > prevFeeWeightedIncDirYield ? color.new(#4097fb, 0) : color.new(color.fuchsia, 0)
+
+//plot(range10.absoluteYield, title="Range10Yield", color=color.new(color.blue, 0), linewidth=2)
+plot(range10.feeWeightedAbsoluteYield, title="Range10FeeWeightedYield", color=color.new(color.red, 0), linewidth=2)
+plot(range10.incrementalAbsoluteYield, title="Range10IncrementalYield", color=color.new(color.green, 0), linewidth=2)
+plot(range10.feeWeightedIncrementalAbsoluteYield, title="Range10FeeWeightedIncrementalYield", color=color.new(color.orange, 0), linewidth=2)
+plot(range10.incrementalDirectionalYield, title="Range10IncrementalDirectionalYield", color=color.new(color.purple, 0), linewidth=2)
+plot(range10.feeWeightedIncrementalDirectionalYield, title="Range10FeeWeightedIncrementalDirectionalYield", color=color.new(color.fuchsia, 0), linewidth=2)

@@ -1,0 +1,152 @@
+//@version=6
+indicator(title="Hourly Separator + Pip Labels on Exact Extreme Bar", shorttitle="HL", overlay=true, max_lines_count=500)
+
+// -------------------------- Inputs -------------------------- //
+vertLineColor = input.color(color.new(#ff9800, 50), title="Line Color", group="Vertical Opening Line")
+vertLineStyleOptions = input.string("Dotted", title="Line Style", options=["Solid", "Dashed", "Dotted"], group="Vertical Opening Line")
+vertLineWidthOptions = input.string("1", title="Line Width", options=["1", "2", "3"], group="Vertical Opening Line")
+
+horizLineStyleOptions = input.string("Solid", title="Line Style", options=["Solid", "Dashed", "Dotted"], group="Horizontal Opening Line")
+horizLineWidthOptions = input.string("1", title="Line Width", options=["1", "2", "3"], group="Horizontal Opening Line")
+
+closeLineColor = input.color(color.rgb(120, 123, 134, 100), title="Close Line Color", group="Horizontal Closing Line")
+closeLineStyleOptions = input.string("Dashed", title="Line Style", options=["Solid", "Dashed", "Dotted"], group="Horizontal Closing Line")
+closeLineWidthOptions = input.string("1", title="Line Width", options=["1", "2", "3"], group="Horizontal Closing Line")
+
+// Fill & Live Colors
+upColor = input.color(color.new(#1b5e20, 90), title="Bullish Text Color", group="Colors")
+downColor = input.color(color.new(#b22833, 90), title="Bearish Text Color", group="Colors")
+upFillColor = input.color(color.new(#1b5e20, 90), title="Bullish Fill (History)", group="Colors")
+downFillColor = input.color(color.new(#b22833, 90), title="Bearish Fill (History)", group="Colors")
+
+// Time interval settings
+intervalOption = input.string("1 Hour", title="Timeframe", options=["4 Hour", "1 Hour", "30 Minutes", "15 Minutes", "10 Minutes", "5 Minutes"], group="Interval Settings")
+useCustomTime = input.bool(false, title="Use Custom Timeframe", group="Interval Settings")
+customHours = input.int(3, title="Custom Hours", minval=0, maxval=12, group="Interval Settings")
+customMinutes = input.int(0, title="Custom Minutes", minval=0, maxval=59, group="Interval Settings")
+
+// Display options
+showVerticalLines = input.bool(true, title="Show Vertical Lines", group="Display Options")
+showHorizontalLines = input.bool(true, title="Show Horizontal Lines", group="Display Options")
+showCloseLines = input.bool(true, title="Show Closing Lines", group="Display Options")
+showPipLabels = input.bool(true, title="Show Pip Labels", group="Display Options")
+maxHistoryBars = input.int(100, title="Historical Lines (Max 500)", minval=1, maxval=500, group="Display Options")
+
+// -------------------------- Line Style Settings -------------------------- //
+getStyle(s) => s == "Solid" ? line.style_solid : s == "Dashed" ? line.style_dashed : line.style_dotted
+getWidth(w) => w == "2" ? 2 : w == "3" ? 3 : 1
+
+vertLineStyle = getStyle(vertLineStyleOptions)
+vertLineWidth = getWidth(vertLineWidthOptions)
+horizLineStyle = getStyle(horizLineStyleOptions)
+horizLineWidth = getWidth(horizLineWidthOptions)
+closeLineStyle = getStyle(closeLineStyleOptions)
+closeLineWidth = getWidth(closeLineWidthOptions)
+
+// -------------------------- Determine Interval -------------------------- //
+customIntervalMinutes = customHours * 60 + customMinutes
+presetIntervalMinutes = switch intervalOption
+    "4 Hour" => 240
+    "1 Hour" => 60
+    "30 Minutes" => 30
+    "15 Minutes" => 15
+    "10 Minutes" => 10
+    "5 Minutes" => 5
+    => 60
+    
+intervalMinutes = useCustomTime ? customIntervalMinutes : presetIntervalMinutes
+isNewInterval = useCustomTime ? ta.change(time(str.tostring(customIntervalMinutes))) != 0 : (timeframe.isintraday and (intervalOption == "4 Hour" ? ta.change(time("240")) != 0 : (minute(time) % intervalMinutes == 0 and minute(time[1]) % intervalMinutes != 0)))
+
+// -------------------------- High/Low & Index Tracking -------------------------- //
+var float periodHigh = high
+var float periodLow  = low
+var int periodHighIndex = bar_index
+var int periodLowIndex  = bar_index
+
+if isNewInterval
+    periodHigh := high
+    periodLow  := low
+    periodHighIndex := bar_index
+    periodLowIndex  := bar_index
+else
+    if high > periodHigh
+        periodHigh := high
+        periodHighIndex := bar_index
+    if low < periodLow
+        periodLow := low
+        periodLowIndex := bar_index
+
+// -------------------------- Line & Fill Management -------------------------- //
+var line[] vLines = array.new_line()
+var line[] hLines = array.new_line()
+var line[] cLines = array.new_line()
+var linefill[] fills = array.new_linefill()
+var label[] labels = array.new_label()
+
+barsInInterval = timeframe.isseconds ? (intervalMinutes * 60) / timeframe.multiplier : intervalMinutes / timeframe.multiplier
+getPips(diff) => diff / (syminfo.mintick * 10)
+
+// -------------------------- Drawing Logic -------------------------- //
+if isNewInterval
+    // 1. Finalize the PREVIOUS interval
+    if array.size(hLines) > 0
+        lastHLine = array.get(hLines, array.size(hLines) - 1)
+        openVal = line.get_y1(lastHLine)
+        closeVal = close[1]
+        lineStartBar = line.get_x1(lastHLine) 
+        
+        // Grab the extreme values and their bar indices from the previous hour
+        float finalHigh = periodHigh[1]
+        float finalLow  = periodLow[1]
+        int finalHighIdx = periodHighIndex[1]
+        int finalLowIdx  = periodLowIndex[1]
+        
+        diff = closeVal - openVal
+        pipCount = getPips(diff)
+        isBullish = diff >= 0
+        
+        line.set_color(lastHLine, isBullish ? upColor : downColor)
+        
+        if showCloseLines
+            cLine = line.new(lineStartBar, closeVal, bar_index, closeVal, xloc.bar_index, extend.none, closeLineColor, closeLineStyle, closeLineWidth)
+            array.push(cLines, cLine)
+            array.push(fills, linefill.new(lastHLine, cLine, isBullish ? upFillColor : downFillColor))
+
+        if showPipLabels
+            lblColor = isBullish ? color.new(#1b5e20, 0) : color.new(#b22833, 0)
+            txt = (isBullish ? "+" : "") + str.tostring(pipCount, "#.#")
+            
+            // Bullish: Place at exact High Bar index. Bearish: Place at exact Low Bar index.
+            int labelX = isBullish ? finalHighIdx : finalLowIdx
+            float labelY = isBullish ? finalHigh : finalLow
+            string lblStyle = isBullish ? label.style_label_down : label.style_label_up
+            
+            array.push(labels, label.new(labelX, labelY, txt, color=color.new(color.white, 100), textcolor=lblColor, style=lblStyle, size=size.small))
+
+    // 2. Clean up history
+    if array.size(vLines) >= maxHistoryBars
+        line.delete(array.shift(vLines))
+    if array.size(hLines) >= maxHistoryBars
+        line.delete(array.shift(hLines))
+    if array.size(cLines) >= maxHistoryBars
+        line.delete(array.shift(cLines))
+    if array.size(fills) >= maxHistoryBars
+        linefill.delete(array.shift(fills))
+    if array.size(labels) >= maxHistoryBars
+        label.delete(array.shift(labels))
+    
+    // 3. Start New Interval
+    if showVerticalLines
+        array.push(vLines, line.new(bar_index, low, bar_index, high, xloc.bar_index, extend.both, vertLineColor, vertLineStyle, vertLineWidth))
+    
+    if showHorizontalLines
+        lineEndBar = bar_index + math.ceil(barsInInterval)
+        newHOpen = line.new(bar_index, open, lineEndBar, open, xloc.bar_index, extend.none, close >= open ? upColor : downColor, horizLineStyle, horizLineWidth)
+        array.push(hLines, newHOpen)
+
+// -------------------------- Real-Time Updates -------------------------- //
+if showHorizontalLines and array.size(hLines) > 0
+    currentHLine = array.get(hLines, array.size(hLines) - 1)
+    openLevel = line.get_y1(currentHLine)
+    line.set_x2(currentHLine, line.get_x1(currentHLine) + math.ceil(barsInInterval))
+    line.set_color(currentHLine, close >= openLevel ? upColor : downColor)

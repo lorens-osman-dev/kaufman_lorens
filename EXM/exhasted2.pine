@@ -1,0 +1,34 @@
+//@version=6
+indicator("Exhaustion Meter", shorttitle="EXM", overlay=false)
+
+// Input parameter for lookback period
+period = input.int(15, "Period", minval=1)
+// calculate 0.002 
+zeroZeroTwo = 0.002
+threshold = zeroZeroTwo * close
+
+// Function to calculate close/open ratio for each candle
+calculateDifference(openPrice, closePrice) =>
+     openPrice != 0 ? math.abs(closePrice - openPrice) : na
+ 
+// range-based calculation
+current_close = close
+first_in_period_open = open[period - 1]
+rangOpenCloseDifference = calculateDifference(current_close, first_in_period_open)
+
+highest_high = ta.highest(high, period)
+lowest_low = ta.lowest(low, period)
+
+
+rangHighLowDifference = calculateDifference(highest_high, lowest_low)
+rangDiffRatio = rangHighLowDifference != 0 ? (rangOpenCloseDifference * 95 ) / rangHighLowDifference : na
+
+
+
+weightedRangDiffRatio = rangDiffRatio * (rangOpenCloseDifference / threshold)
+
+plot(weightedRangDiffRatio, 
+      title="rangDiffRatioSMA", 
+      color=color.new(color.green, 0), 
+      linewidth=2)
+

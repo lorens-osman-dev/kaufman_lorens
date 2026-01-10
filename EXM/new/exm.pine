@@ -42,6 +42,8 @@ erWeightedYield := erWeightedYield > 200 ? 200 : erWeightedYield
 
 plot(erWeightedYield, title="ER Weighted Yield Meter", color=color.new(color.green, 0), linewidth=2)
 
+
+
 hline(0, "Level 0", color=color.gray, linestyle=hline.style_dotted)
 hline(25, "Level 25", color=color.gray, linestyle=hline.style_dotted)
 hline(50, "Level 50", color=color.gray, linestyle=hline.style_dotted)
