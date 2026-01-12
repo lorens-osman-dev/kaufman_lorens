@@ -101,18 +101,64 @@ getRangeData(int period) =>
 
 range10 = getRangeData(10)
 
-// guard access to previous bar's rangeData object before reading its field
-float prevFeeWeightedIncDirYield = na
-if not na(range10[1])
-    prevFeeWeightedIncDirYield := (range10[1]).feeWeightedIncrementalDirectionalYield
-else
-    prevFeeWeightedIncDirYield := range10.feeWeightedIncrementalDirectionalYield
-
-color = not na(prevFeeWeightedIncDirYield) and range10.feeWeightedIncrementalDirectionalYield > prevFeeWeightedIncDirYield ? color.new(#4097fb, 0) : color.new(color.fuchsia, 0)
 
 //plot(range10.absoluteYield, title="Range10Yield", color=color.new(color.blue, 0), linewidth=2)
 plot(range10.feeWeightedAbsoluteYield, title="Range10FeeWeightedYield", color=color.new(color.red, 0), linewidth=2)
-plot(range10.incrementalAbsoluteYield, title="Range10IncrementalYield", color=color.new(color.green, 0), linewidth=2)
-plot(range10.feeWeightedIncrementalAbsoluteYield, title="Range10FeeWeightedIncrementalYield", color=color.new(color.orange, 0), linewidth=2)
-plot(range10.incrementalDirectionalYield, title="Range10IncrementalDirectionalYield", color=color.new(color.purple, 0), linewidth=2)
-plot(range10.feeWeightedIncrementalDirectionalYield, title="Range10FeeWeightedIncrementalDirectionalYield", color=color.new(color.fuchsia, 0), linewidth=2)
+
+// calculate soft+ factor using if statement 
+getSoftPlusFactor(float yield) =>
+    float softPlusFactor = 100
+    if yield >= 0 and yield < 175
+        softPlusFactor := 100
+    else if yield >= 175 and yield < 225
+        softPlusFactor := 50
+    else if yield >= 225 and yield < 275
+        softPlusFactor := 25
+    else if yield >= 275 and yield < 300
+        softPlusFactor := 12.5
+    else if yield >= 300 and yield < 350
+        softPlusFactor := 6.5     
+    else
+        softPlusFactor := 0
+    softPlusFactor
+
+softPlusFactor = getSoftPlusFactor(range10.feeWeightedAbsoluteYield)
+
+// softened yield using soft+ factor the formula (yield / (yield + softPlusFactor))
+
+getSoftenedYield(float yield, float softPlusFactor) =>
+    float softenedYield =  yield / (yield + softPlusFactor)
+    softenedYield
+
+softenedYield = getSoftenedYield(range10.feeWeightedAbsoluteYield, softPlusFactor)
+
+// calculate the dynamicPeriod using the formula dynamicPeriod = -57 × softenedYield + 60
+calculatedPeriod = int(math.round(-57 * softenedYield + 60))
+dynamicPeriod = na(calculatedPeriod) or calculatedPeriod < 1 ? period : calculatedPeriod
+plot(dynamicPeriod, title="Dynamic Period", color=color.new(color.green, 0), linewidth=2)
+
+// calculate the dynamicFastAlpha using the formula dynamicFastAlpha = Period = -28 × softenedYield + 30
+calculatedFastAlpha = int(math.round(-28 * softenedYield + 30))
+dynamicFastAlpha = na(calculatedFastAlpha) or calculatedFastAlpha < 1 ? 30 : calculatedFastAlpha
+plot(dynamicFastAlpha, title="Dynamic Fast Alpha", color=color.new(color.orange, 0), linewidth=2)
+
+// Calculate Normal KAMA and Dynamic KAMA
+kama(series, length, fastLength, slowLength) =>
+    mom = math.abs(ta.change(series, length))
+    volatility = math.sum(math.abs(ta.change(series)), length)
+    er = volatility != 0 ? mom / volatility : 0
+    fastAlpha = 2 / (fastLength + 1)
+    slowAlpha = 2 / (slowLength + 1)
+    alpha = math.pow(er * (fastAlpha - slowAlpha) + slowAlpha, 2)
+    var float kamaValue = na
+    kamaValue := alpha * series + (1 - alpha) * nz(kamaValue[1], series)
+    kamaValue
+
+normalKAMA = kama(close,period,2,30)
+color1 = normalKAMA > normalKAMA[1] ? color.new(color.green, 0) : color.new(color.red, 0)
+plot(normalKAMA, title="Normal KAMA", color=color1 , linewidth=1)
+
+
+dynamicKAMA = kama(close,dynamicPeriod,2,dynamicFastAlpha)
+color2 = dynamicKAMA > dynamicKAMA[1] ? color.new(#002980, 0) : color.new(#d000ff, 0)
+plot(dynamicKAMA, title="Dynamic KAMA", color=color2, linewidth=2)

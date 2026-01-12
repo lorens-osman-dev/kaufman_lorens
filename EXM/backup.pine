@@ -1,0 +1,8 @@
+// guard access to previous bar's rangeData object before reading its field
+float prevFeeWeightedIncDirYield = na
+if not na(range10[1])
+    prevFeeWeightedIncDirYield := (range10[1]).feeWeightedIncrementalDirectionalYield
+else
+    prevFeeWeightedIncDirYield := range10.feeWeightedIncrementalDirectionalYield
+
+color = not na(prevFeeWeightedIncDirYield) and range10.feeWeightedIncrementalDirectionalYield > prevFeeWeightedIncDirYield ? color.new(#4097fb, 0) : color.new(color.fuchsia, 0)
