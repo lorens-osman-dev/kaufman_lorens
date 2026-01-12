@@ -51,6 +51,28 @@ currentCandle = getCandleData(0)
 //plot(currentCandle.feeWeightedAbsoluteYield, title="currentCandleFeeWeightedYield", color=color.new(color.orange, 0), linewidth=1)
 
 //_ Range calculations
+
+// function to calculate soft+ factor 
+getSoftPlusFactor(float yield) =>
+    float factor = 0.0
+    
+    switch true
+        yield < 175  => factor := 100.0
+        yield < 225  => factor := 50.0
+        yield < 275  => factor := 25.0
+        yield < 300  => factor := 12.5
+        yield < 350  => factor := 6.5
+        =>               factor := 0.0
+    
+    factor
+
+// function to get softened yield using soft+ factor 
+// the formula (yield / (yield + softPlusFactor))
+getSoftenedYield(float yield) =>
+    softPlusFactor = getSoftPlusFactor(yield)
+    float softenedYield =  yield / (yield + softPlusFactor)
+    softenedYield
+
 type rangeData
     float close
     float open
@@ -64,6 +86,7 @@ type rangeData
     float feeWeightedIncrementalAbsoluteYield
     float incrementalDirectionalYield
     float feeWeightedIncrementalDirectionalYield
+    float softenedAbsoluteYield
 
 // Function to get _range data and compute necessary values
 getRangeData(int period) =>
@@ -96,7 +119,8 @@ getRangeData(int period) =>
         sumFeeWeightedDirectionalYields += c.feeWeightedAbsoluteYield * c.direction
     _range.incrementalDirectionalYield := sumDirectionalYields
     _range.feeWeightedIncrementalDirectionalYield := sumFeeWeightedDirectionalYields
-
+    // softenedAbsoluteYield : used instead of er in KAMA
+    _range.softenedAbsoluteYield := getSoftenedYield(_range.feeWeightedAbsoluteYield)
     _range 
 
 range10 = getRangeData(10)
@@ -105,32 +129,12 @@ range10 = getRangeData(10)
 //plot(range10.absoluteYield, title="Range10Yield", color=color.new(color.blue, 0), linewidth=2)
 plot(range10.feeWeightedAbsoluteYield, title="Range10FeeWeightedYield", color=color.new(color.red, 0), linewidth=2)
 
-// calculate soft+ factor using if statement 
-getSoftPlusFactor(float yield) =>
-    float softPlusFactor = 100
-    if yield >= 0 and yield < 175
-        softPlusFactor := 100
-    else if yield >= 175 and yield < 225
-        softPlusFactor := 50
-    else if yield >= 225 and yield < 275
-        softPlusFactor := 25
-    else if yield >= 275 and yield < 300
-        softPlusFactor := 12.5
-    else if yield >= 300 and yield < 350
-        softPlusFactor := 6.5     
-    else
-        softPlusFactor := 0
-    softPlusFactor
+
 
 softPlusFactor = getSoftPlusFactor(range10.feeWeightedAbsoluteYield)
 
-// softened yield using soft+ factor the formula (yield / (yield + softPlusFactor))
 
-getSoftenedYield(float yield, float softPlusFactor) =>
-    float softenedYield =  yield / (yield + softPlusFactor)
-    softenedYield
-
-softenedYield = getSoftenedYield(range10.feeWeightedAbsoluteYield, softPlusFactor)
+softenedYield = getSoftenedYield(range10.feeWeightedAbsoluteYield)
 
 // calculate the dynamicPeriod using the formula dynamicPeriod = -57 × softenedYield + 60
 calculatedPeriod = int(math.round(-57 * softenedYield + 60))
